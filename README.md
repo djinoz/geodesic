@@ -4,7 +4,13 @@ An interactive web application for visualizing and annotating a 3D geodesic dome
 
 ## Live Demo
 
-**Production URL:** https://geodesic-nov25.web.app
+**Fairground URL:** https://fg.prismism.com/x/geodesic
+
+The previous standalone URL was `https://geodesic-nov25.web.app`; new user-facing links should use Fairground.
+
+## Fairground deployment
+
+The canonical deployed version is [Geodesic Dome in Fairground](https://fg.prismism.com/x/geodesic). The old standalone Firebase URL below is retained as historical/source-app information; new user-facing links should use Fairground.
 
 ## Features
 
@@ -121,8 +127,9 @@ See [Firebase Setup Guide](FIREBASE_SETUP.md) for detailed deployment instructio
 5. **Share** - Copy the share URL to send to others
 6. **Sign Out** - Click "Sign Out" when finished
 
-### URL Sharing
-Share a dome by sending its URL: `https://geodesic-nov25.web.app/?dome=<guid>`
+### Standalone source URL sharing
+
+The old standalone URL format was `https://geodesic-nov25.web.app/?dome=<guid>`; Fairground share links are handled by the shell/plugin deployment.
 - **Public domes** load for anyone with the link
 - **Private domes** require authentication by the owner
 
