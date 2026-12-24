@@ -129,7 +129,7 @@ See [Firebase Setup Guide](FIREBASE_SETUP.md) for detailed deployment instructio
 
 ### Standalone source URL sharing
 
-The old standalone URL format was `https://geodesic-nov25.web.app/?dome=<guid>`; Fairground share links are handled by the shell/plugin deployment.
+Fairground share links use `https://fg.prismism.com/x/geodesic?dome=<guid>` and are handled by the shell/plugin deployment. The former standalone `geodesic-nov25.web.app` format is retained only as historical context.
 - **Public domes** load for anyone with the link
 - **Private domes** require authentication by the owner
 

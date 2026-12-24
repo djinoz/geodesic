@@ -2,6 +2,12 @@
 
 This guide will get your app deployed to the public web in ~10 minutes.
 
+> **Fairground production note:** Geodesic is now deployed as a Fairground ride at
+> `https://fg.prismism.com/x/geodesic`. Use the Fairground deployment and shared
+> Firebase project for the production app. The standalone Firebase project steps
+> below are retained only for source-app maintenance or an intentionally separate
+> development deployment.
+
 ## Quick Deploy Steps
 
 ### 1. Initialize Firebase Hosting
@@ -35,7 +41,7 @@ This compiles TypeScript and creates optimized production files in the `dist/` d
 firebase deploy
 ```
 
-Your app will be live at: **https://geodesic-nov25.web.app**
+The canonical public app is live at: **https://fg.prismism.com/x/geodesic**
 
 ## Update Authorized Domains for Authentication
 
@@ -59,11 +65,15 @@ firebase deploy
 
 ## View Your Live App
 
-After deployment completes, visit:
-- **Primary URL:** https://geodesic-nov25.web.app
-- **Alternative URL:** https://geodesic-nov25.firebaseapp.com
+For normal use, visit:
+- **Canonical Fairground URL:** https://fg.prismism.com/x/geodesic
 
-Both URLs point to the same app.
+The standalone Firebase URLs below are source-app infrastructure only and are
+not the current public links:
+- `https://geodesic-nov25.web.app`
+- `https://geodesic-nov25.firebaseapp.com`
+
+Those legacy standalone URLs point to the standalone source app; they are not the canonical Fairground link.
 
 ---
 

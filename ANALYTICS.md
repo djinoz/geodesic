@@ -199,7 +199,7 @@ To see analytics events immediately during development, use **Firebase Analytics
 
 1. **Enable Debug Mode** by adding `?debug=true` to your URL:
    ```
-   https://geodesic-nov25.web.app/?debug=true
+   https://fg.prismism.com/x/geodesic?debug=true
    ```
 
    **Note**: This parameter only enables Firebase Analytics debugging and does NOT show old rendering algorithms or the method selector.
@@ -243,7 +243,7 @@ The application supports two URL parameters for different purposes:
 ### Using Both Parameters
 You can combine both for full debugging capabilities:
 ```
-https://geodesic-nov25.web.app/?debug=true&dev=true
+https://fg.prismism.com/x/geodesic?debug=true&dev=true
 ```
 
 This gives you:
