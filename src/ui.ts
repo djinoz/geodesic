@@ -2,6 +2,7 @@ import { marked } from 'marked';
 import { trackReadMoreClick, trackFaceNoteSave, trackModalOpen, trackModalAction } from './services/analytics';
 import { getCurrentUser } from './services/auth';
 import type { FaceStatus } from './services/progress-storage';
+import { geometryIndexToPriority } from './face-placement-map';
 
 // Configure marked options for security and link behavior
 marked.use({
@@ -40,6 +41,53 @@ export interface ModalElements {
     progressInProgress: HTMLButtonElement;
     progressCompleted: HTMLButtonElement;
     progressSaving: HTMLDivElement;
+    // Share button (copies a deep link to the current face)
+    shareButton?: HTMLButtonElement;
+}
+
+// Hooks fired when the face modal is shown/hidden (used for URL sync and rotation pause)
+export interface ModalHooks {
+    onModalShown?: (faceIndex: number) => void;
+    onModalHidden?: () => void;
+}
+
+/**
+ * Build a shareable deep link that opens the site with the given face's
+ * explanatory dialog open. Uses the placement priority (Face #N shown in
+ * the UI) as the `?face=` parameter.
+ */
+export function buildFaceShareUrl(faceIndex: number): string {
+    const priority = geometryIndexToPriority(faceIndex) ?? faceIndex + 1;
+    const params = new URLSearchParams(window.location.search);
+    params.set('face', String(priority));
+    return `${window.location.origin}${window.location.pathname}?${params.toString()}`;
+}
+
+/** Copy text to clipboard, with a fallback for non-secure contexts. */
+export async function copyTextToClipboard(text: string): Promise<boolean> {
+    try {
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+            return true;
+        }
+    } catch {
+        // fall through to legacy path
+    }
+    try {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.top = '-1000px';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(textarea);
+        return ok;
+    } catch {
+        return false;
+    }
 }
 
 
@@ -54,25 +102,57 @@ let currentFaceIndex: number | null = null;
 let onSaveCallback: (faceIndex: number, data: FaceData) => void = () => { };
 let onResetCallback: (faceIndex: number) => void = () => { };
 let onClearCallback: (faceIndex: number) => void = () => { };
+let modalHooks: ModalHooks = {};
+
+function hideModal(elements: ModalElements): void {
+    elements.modal.style.display = 'none';
+    if (modalHooks.onModalHidden) {
+        modalHooks.onModalHidden();
+    }
+}
 
 
 export function initModal(
     elements: ModalElements,
     saveCallback: (faceIndex: number, data: FaceData) => void,
     resetCallback: (faceIndex: number) => void,
-    clearCallback: (faceIndex: number) => void
+    clearCallback: (faceIndex: number) => void,
+    hooks?: ModalHooks
 ): void {
     onSaveCallback = saveCallback;
     onResetCallback = resetCallback;
     onClearCallback = clearCallback;
+    modalHooks = hooks ?? {};
 
     elements.closeButton.onclick = () => {
-        elements.modal.style.display = 'none';
+        hideModal(elements);
         // Reset to view mode when closing
         elements.viewMode.style.display = 'block';
         elements.editMode.style.display = 'none';
         currentFaceIndex = null; // Reset current face index
     };
+
+    if (elements.shareButton) {
+        const originalHtml = elements.shareButton.innerHTML;
+        let feedbackTimer: number | undefined;
+        elements.shareButton.onclick = async () => {
+            if (currentFaceIndex === null) return;
+            const user = getCurrentUser();
+            trackModalAction('share_face_link', currentFaceIndex, user?.uid || null);
+            const url = buildFaceShareUrl(currentFaceIndex);
+            const copied = await copyTextToClipboard(url);
+            // Brief visual feedback
+            elements.shareButton!.innerHTML = copied
+                ? '<span class="share-copied">✓ Copied</span>'
+                : '<span class="share-failed">Copy failed</span>';
+            if (feedbackTimer !== undefined) window.clearTimeout(feedbackTimer);
+            feedbackTimer = window.setTimeout(() => {
+                if (elements.shareButton) {
+                    elements.shareButton.innerHTML = originalHtml;
+                }
+            }, 1500);
+        };
+    }
 
     elements.editButton.onclick = () => {
         // Track edit button click
@@ -121,12 +201,12 @@ export function initModal(
             } catch (error) {
                 console.error("Error during onSaveCallback:", error);
             }
-            elements.modal.style.display = 'none'; // This should hide it
+            hideModal(elements); // This should hide it
             // currentFaceIndex = null; // Reset after save
         } else {
             console.warn("Save button clicked but currentFaceIndex is null.");
             // Still hide the modal if it was somehow shown without a faceIndex
-            elements.modal.style.display = 'none';
+            hideModal(elements);
         }
     };
 
@@ -142,7 +222,7 @@ export function initModal(
                 console.error("Error during onResetCallback:", error);
             }
             // Modal will be closed by the callback which will trigger showModal again
-            elements.modal.style.display = 'none';
+            hideModal(elements);
         }
     };
 
@@ -168,7 +248,7 @@ export function initModal(
 
     window.onclick = (event) => {
         if (event.target === elements.modal) {
-            elements.modal.style.display = 'none';
+            hideModal(elements);
             currentFaceIndex = null; // Reset current face index
         }
     };
@@ -249,6 +329,10 @@ export function showModal(
     elements.readMoreUrlInput.value = existingData?.readMoreUrl || '';
 
     elements.modal.style.display = 'flex';
+
+    if (modalHooks.onModalShown) {
+        modalHooks.onModalShown(faceIndex);
+    }
 }
 
 // --- Progress UI Functions ---

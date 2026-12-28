@@ -79,6 +79,9 @@ console.log(`Dev mode: ${devMode}`);
 const debugMode = new URLSearchParams(window.location.search).get('debug') === 'true';
 console.log(`Analytics debug mode: ${debugMode}`);
 
+// Deep link - ?face=N opens the explanatory dialog for Face #N (placement priority, 1-40)
+const deepLinkFaceParam = new URLSearchParams(window.location.search).get('face');
+
 // Configuration for method selection
 let currentMethod = 12; // Default to Method 12
 let geodesicData: GeodesicData;
@@ -953,6 +956,7 @@ const modalElements: ModalElements = {
     progressInProgress: document.getElementById('progressInProgress') as HTMLButtonElement,
     progressCompleted: document.getElementById('progressCompleted') as HTMLButtonElement,
     progressSaving: document.getElementById('progressSaving') as HTMLDivElement,
+    shareButton: document.getElementById('shareFaceButton') as HTMLButtonElement,
 };
 
 // Debug logging to find which element is undefined
@@ -1288,7 +1292,32 @@ function onClearFaceText(faceIndex: number): void {
     saveFaceDataToStorage(); // Persist to localStorage
 }
 
-initModal(modalElements, onSaveFaceText, onResetToDefault, onClearFaceText);
+// --- Deep-link URL sync helpers (?face=N, N = placement priority) ---
+function setFaceParam(priority: number): void {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('face') === String(priority)) return;
+    params.set('face', String(priority));
+    window.history.replaceState({}, document.title, `${window.location.pathname}?${params.toString()}`);
+}
+
+function clearFaceParam(): void {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('face')) return;
+    params.delete('face');
+    const queryString = params.toString();
+    window.history.replaceState({}, document.title, window.location.pathname + (queryString ? '?' + queryString : ''));
+}
+
+initModal(modalElements, onSaveFaceText, onResetToDefault, onClearFaceText, {
+    // Keep the URL in sync with the open face so the current view is always shareable
+    onModalShown: (faceIndex: number) => {
+        const priority = geometryIndexToPriority(faceIndex);
+        if (priority !== null) {
+            setFaceParam(priority);
+        }
+    },
+    onModalHidden: () => clearFaceParam()
+});
 
 // --- Progress Button Event Handlers ---
 async function handleProgressButtonClick(newStatus: FaceStatus): Promise<void> {
@@ -1377,6 +1406,29 @@ modalElements.progressCompleted?.addEventListener('click', () => handleProgressB
 
 // --- Event Listeners ---
 
+// Open the face dialog for a geometry index (used by click/tap selection and deep links)
+function openFaceModal(faceIndex: number) {
+    // Track face selection in analytics
+    const user = getCurrentUser();
+    trackFaceSelected(faceIndex, user?.uid || null);
+
+    const existingData = faceData.get(faceIndex);
+    showModal(modalElements, faceIndex, existingData);
+
+    // Handle progress UI based on authentication state
+    if (user) {
+        // Show progress container for authenticated users
+        showProgressContainer(modalElements);
+
+        // Set the current status from progress data
+        const status = getFaceStatus(currentProgress, faceIndex);
+        updateProgressUI(modalElements, status);
+    } else {
+        // Hide progress container for non-authenticated users
+        hideProgressContainer(modalElements);
+    }
+}
+
 // Helper function to show modal for a clicked/tapped face
 function handleFaceSelection(clientX: number, clientY: number, eventType: string) {
     // Calculate position in normalized device coordinates (-1 to +1)
@@ -1397,25 +1449,7 @@ function handleFaceSelection(clientX: number, clientY: number, eventType: string
             const priority = geometryIndexToPriority(faceIndex);
             console.log(`${eventType} Face #${priority}. Object: ${intersection.object.name}, Geo Index: ${faceIndex}`);
 
-            // Track face selection in analytics
-            const user = getCurrentUser();
-            trackFaceSelected(faceIndex, user?.uid || null);
-
-            const existingData = faceData.get(faceIndex);
-            showModal(modalElements, faceIndex, existingData);
-
-            // Handle progress UI based on authentication state
-            if (user) {
-                // Show progress container for authenticated users
-                showProgressContainer(modalElements);
-
-                // Set the current status from progress data
-                const status = getFaceStatus(currentProgress, faceIndex);
-                updateProgressUI(modalElements, status);
-            } else {
-                // Hide progress container for non-authenticated users
-                hideProgressContainer(modalElements);
-            }
+            openFaceModal(faceIndex);
         } else {
             console.warn(`${eventType} intersection detected, but faceIndex is invalid or missing.`, intersection.faceIndex, intersection.face);
         }
@@ -1479,8 +1513,9 @@ function animate() {
     updateLabelVisibility(); // Update label visibility based on face orientation
 
     if (domeGroup) {
-        // Auto-rotate logic (Y axis)
-        if (isAutoRotating) {
+        // Auto-rotate logic (Y axis) — paused while a face dialog is open
+        const modalOpen = modalElements.modal && modalElements.modal.style.display === 'flex';
+        if (isAutoRotating && !modalOpen) {
             domeGroup.rotation.y += 0.004;
         }
     }
@@ -2013,6 +2048,18 @@ async function startApp() {
             // Tilt animation is handled in animate loop
         });
     }
+
+    // Deep link: open the dialog for ?face=N after data has loaded
+    if (deepLinkFaceParam) {
+        const priority = parseInt(deepLinkFaceParam, 10);
+        const geometryIndex = Number.isFinite(priority) ? priorityToGeometryIndex(priority) : null;
+        if (geometryIndex !== null) {
+            console.log(`Deep link: opening dialog for Face #${priority}`);
+            openFaceModal(geometryIndex);
+        } else {
+            console.warn(`Deep link: invalid ?face= parameter "${deepLinkFaceParam}" (expected 1-40)`);
+        }
+    }
 }
 
 
@@ -2049,8 +2096,10 @@ async function showCanvasWhenReady() {
     }
 
     // Show first-time tooltip if not dismissed before
+    // (skip when a deep link has already opened a face dialog)
+    const faceModalOpen = modalElements.modal && modalElements.modal.style.display === 'flex';
     const tooltipDismissed = localStorage.getItem('hideFirstTimeTooltip');
-    if (!tooltipDismissed) {
+    if (!tooltipDismissed && !faceModalOpen) {
         const tooltip = document.getElementById('first-time-tooltip') as HTMLDivElement;
         if (tooltip) {
             tooltip.style.display = 'flex';

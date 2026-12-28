@@ -88,6 +88,39 @@ body {
     margin-top: 0;
 }
 
+.share-face-button {
+    position: absolute;
+    top: 16px;
+    right: 56px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    font-size: 11px;
+    font-family: inherit;
+    color: #666;
+    background: transparent;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    cursor: pointer;
+    line-height: 1.2;
+}
+
+.share-face-button:hover {
+    color: #2196F3;
+    border-color: #2196F3;
+}
+
+.share-face-button .share-copied {
+    color: #2e7d32;
+    font-weight: bold;
+}
+
+.share-face-button .share-failed {
+    color: #c62828;
+    font-weight: bold;
+}
+
 #modalTextInput {
     width: calc(100% - 20px); /* Account for padding */
     margin-bottom: 10px;
